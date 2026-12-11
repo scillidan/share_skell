@@ -1,0 +1,14 @@
+data/
+dist/
+words.txt
+lemmas.tsv
+cookie.txt
+state.sqlite3*
+wordnet-src/
+wn*.dict.tar.gz
+wn*.zip
+*.part
+
+__pycache__/
+*.pyc
+.venv/

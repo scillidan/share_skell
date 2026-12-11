@@ -1,0 +1,23 @@
+# One headword or phrase per line. Blank lines and # comments are ignored.
+# Optional: copy to words.txt to use your own headwords; otherwise `just sync`
+# builds a WordNet-based list automatically. Keep it short when testing the endpoint.
+good
+book
+run
+take
+make
+language learning
+heavy rain
+commit
+offer
+suggest
+although
+despite
+in order to
+look forward to
+pick up
+figure out
+rely on
+be aware of
+on the other hand
+as a result
