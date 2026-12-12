@@ -1,6 +1,11 @@
 _default:
     @just --list
 
+[doc('install the venv dependencies (`just sync`/`gen` use .venv)')]
+setup:
+    uv venv --allow-existing .venv
+    uv pip install --python .venv -r requirements.txt
+
 [doc('''
 just sync [--preset core|full (default: core)] [--limit 5000] [--budget-minutes 60] [--delay 3]
 ''')]
@@ -12,4 +17,4 @@ just gen --data [--from data/skell_examples.tab] [--version 20261210]
 just gen --dist [--format "stardict;sdcv"] [--from data/_skell-w20844.txt] [--version 20261210]
 ''')]
 gen *args:
-    uv run --with pyglossary python scripts/gen.py {{args}}
+    uv run python scripts/gen.py {{args}}

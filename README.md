@@ -6,7 +6,9 @@ Authors: Hy4🧙‍♂️, DeepSeek-V4.1-Flash🧙‍♂️, scillidan🤡
 
 ## Usage
 
-Run `just` for the commands and their variants.
+Run `just setup` once to install `pyglossary` and its optional deps into `.venv`; `just sync` and `just gen` use that venv.
+
+Run `just` for the commands and their variants. Paths with `/` work on Windows too; `just` eats backslashes.
 
 Repeat `just sync` until its status block shows `words new: 0`. The WordNet word list and `state.sqlite3` are created automatically; reruns resume. The WordNet version actually used is written to `data/wordnet-version.txt`. Only if the endpoint returns `403 policy_default_denied`, put the browser `Cookie` header into `cookie.txt`.
 

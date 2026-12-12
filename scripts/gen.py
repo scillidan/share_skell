@@ -102,10 +102,21 @@ def stardict(
     )
 
 
+def pyglossary() -> str:
+    # The venv's bin dir is the reliable spot: shutil.which alone misses a
+    # venv that was never activated. Windows adds .exe, POSIX has no suffix.
+    exe = (
+        Path(sys.executable)
+        .with_name("pyglossary")
+        .with_suffix(".exe" if sys.platform == "win32" else "")
+    )
+    return str(exe) if exe.is_file() else (shutil.which("pyglossary") or "")
+
+
 def convert(
     tab: Path, target: Path, write_format: str, name: str, extra: tuple[str, ...] = ()
 ) -> bool:
-    exe = shutil.which("pyglossary")
+    exe = pyglossary()
     if not exe:
         return False
     result = subprocess.run(
@@ -124,7 +135,11 @@ def convert(
         check=False,
     )
     if result.returncode:
-        log(f"WARNING: {write_format} failed: {result.stderr.strip()[-160:]}")
+        # Last stderr line is the exception itself, e.g. ModuleNotFoundError.
+        detail = (result.stderr.strip() or result.stdout.strip()).splitlines()
+        log(
+            f"WARNING: {write_format} failed: {detail[-1] if detail else result.returncode}"
+        )
     return result.returncode == 0
 
 
@@ -207,7 +222,7 @@ def main() -> None:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    pg = shutil.which("pyglossary") is not None
+    pg = bool(pyglossary())
     produced: list[str] = []
     skipped: list[str] = []
 
@@ -272,7 +287,8 @@ def main() -> None:
     for item in produced:
         log(f"  {item}")
     if skipped:
-        log(f"  SKIPPED (pyglossary missing): {', '.join(skipped)}")
+        reason = "pyglossary missing" if not pg else "conversion failed"
+        log(f"  SKIPPED ({reason}): {', '.join(skipped)}")
 
 
 if __name__ == "__main__":
