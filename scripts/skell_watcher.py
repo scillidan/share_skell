@@ -488,20 +488,27 @@ def cmd_status(db: DB, args: argparse.Namespace, session: Session, base: Path) -
     print(f"{'base':>14}: {base.resolve()}")
 
 
+def _clean(value: str) -> str:
+    """Collapse whitespace; SKELL leaves a stray space before final punctuation."""
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _sentence_html(left: str, kwic: str, right: str) -> str:
+    """One example with the KWIC term in <b>, single-spaced, no space before punct."""
+    key = html.escape(kwic.strip())
+    parts = [html.escape(_clean(left)), f"<b>{key}</b>", html.escape(_clean(right))]
+    sentence = " ".join(part for part in parts if part)
+    return re.sub(r"\s+([.,;:!?])", r"\1", sentence)
+
+
 def entry_html(lang: str, items: list[tuple[str, str, str, str]]) -> str:
-    """Render one headword's examples as an HTML article (shared by all formats)."""
-    lis = []
-    for left, kwic, right, _text in items:
-        lis.append(
-            "<li>" + html.escape(left)
-            + "<b>" + html.escape(kwic) + "</b>"
-            + html.escape(right) + "</li>"
-        )
-    return (
-        f'<div class="skell"><ol>{"".join(lis)}</ol>'
-        f'<div class="meta">{html.escape(lang)} · '
-        f'{len(items)} examples · {html.escape(CITATION)}</div></div>'
-    )
+    """Render one headword's examples as minimal HTML: plain digits, <b>, <br>."""
+    lines = [
+        f"{i}. {_sentence_html(left, kwic, right)}"
+        for i, (left, kwic, right, _text) in enumerate(items, 1)
+    ]
+    meta = f"{html.escape(lang)} · {len(items)} examples · {html.escape(CITATION)}"
+    return "<br>".join(lines) + "<br><br>" + meta
 
 
 def grouped_rows(db: DB) -> list[tuple[str, str, list[tuple[str, str, str, str]]]]:

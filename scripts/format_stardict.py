@@ -28,17 +28,28 @@ date={date}
 def read_tabfile(path: Path) -> list[tuple[str, str]]:
     entries: list[tuple[str, str]] = []
     seen: set[str] = set()
+    word: str | None = None
+    parts: list[str] = []
+
+    def flush() -> None:
+        nonlocal word, parts
+        if word is not None and word not in seen:
+            seen.add(word)
+            entries.append((word, "\n".join(parts)))
+        word, parts = None, []
+
     for line in path.read_text(encoding="utf-8").splitlines():
-        if not line or line.startswith("#"):
+        if line.startswith("#"):
             continue
-        word, sep, definition = line.partition("\t")
-        if not sep or not word.strip() or not definition.strip():
-            continue
-        word = word.strip()
-        if word in seen:
-            continue
-        seen.add(word)
-        entries.append((word, definition.strip()))
+        head, sep, rest = line.partition("\t")
+        if sep and head.strip():
+            flush()
+            word = head.strip()
+            parts = [rest.strip()]
+        elif word is not None and line.strip():
+            # continuation line of a multi-line definition
+            parts.append(line.strip())
+    flush()
     # StarDict requires byte-order sorting of headwords.
     entries.sort(key=lambda pair: pair[0].encode("utf-8"))
     return entries
