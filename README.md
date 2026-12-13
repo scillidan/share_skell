@@ -16,7 +16,7 @@ Repeat `just sync` until its status block shows `words new: 0`. The WordNet word
 
 ```
 # Publishing pre-release
-gh release create data-latest data/_skell-w20844.txt --prerelease --title data-latest --notes ""
+gh release create data-latest data/_skell-w20655.txt --prerelease --title data-latest --notes ""
 # Later updates
-gh release upload data-latest data/_skell-w20844.txt --clobber
+gh release upload data-latest data/_skell-w20655.txt --clobber
 ```
