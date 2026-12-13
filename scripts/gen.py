@@ -35,6 +35,10 @@ ROOT = HERE.parent
 DATA = ROOT / "data"
 VERSION_FILE = DATA / "wordnet-version.txt"
 FORMATS = ("stardict", "sdcv", "dictd", "yomichan", "aard2")
+# Aard2Slob needs PyICU, which has no wheels on Windows; skip the 70s read.
+PLATFORM_SKIP = (
+    {"aard2": "pyicu unavailable on Windows"} if sys.platform == "win32" else {}
+)
 STAR_EXTS = (".ifo", ".idx", ".syn", ".dict", ".dict.dz")
 DICTD_EXTS = (".index", ".dict", ".dict.dz")
 
@@ -211,6 +215,8 @@ def main() -> None:
         if args.format
         else list(FORMATS)
     )
+    unsupported = [f for f in fmt if f in PLATFORM_SKIP]
+    fmt = [f for f in fmt if f not in PLATFORM_SKIP]
     unknown = [f for f in fmt if f not in FORMATS]
     if unknown:
         raise SystemExit(
@@ -224,7 +230,8 @@ def main() -> None:
     out.mkdir(parents=True)
     pg = bool(pyglossary())
     produced: list[str] = []
-    skipped: list[str] = []
+    skipped: list[str] = [f for f in unsupported]
+    reasons: dict[str, str] = {f: PLATFORM_SKIP[f] for f in unsupported}
 
     with tempfile.TemporaryDirectory(dir=ROOT) as tmpdir:
         tmp = Path(tmpdir)
@@ -287,8 +294,13 @@ def main() -> None:
     for item in produced:
         log(f"  {item}")
     if skipped:
-        reason = "pyglossary missing" if not pg else "conversion failed"
-        log(f"  SKIPPED ({reason}): {', '.join(skipped)}")
+        for name in skipped:
+            if name in reasons:
+                log(f"  SKIPPED ({name}): {reasons[name]}")
+            elif not pg:
+                log(f"  SKIPPED (pyglossary missing): {name}")
+            else:
+                log(f"  SKIPPED (conversion failed): {name}")
 
 
 if __name__ == "__main__":

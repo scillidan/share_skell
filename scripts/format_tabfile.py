@@ -16,6 +16,7 @@ from pathlib import Path
 TAG = re.compile(r"<[^>]+>")
 META = re.compile(r'class="meta">(.*?)</div>', re.S)
 BRACKET = re.compile(r"\[([^\[\]]{1,80})\]")
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\x85]")  # NEL and C0 except TAB
 
 
 def plain(body: str, ansi: bool) -> list[str]:
@@ -24,7 +25,7 @@ def plain(body: str, ansi: bool) -> list[str]:
     sentences = []
     for raw in re.findall(r"<li>(.*?)</li>", body, flags=re.S):
         marked = raw.replace("<b>", opening).replace("</b>", closing)
-        text = html.unescape(TAG.sub("", marked)).strip()
+        text = CONTROL.sub("", html.unescape(TAG.sub("", marked))).strip()
         if text:
             sentences.append(re.sub(r"\s+", " ", text))
     return sentences
@@ -39,7 +40,9 @@ def render(body: str, ansi: bool) -> str:
         return meaning + (f"  |  {citation}" if citation else "")
     # Already plain text (e.g. this converter's own output): keep it verbatim,
     # but restore the KWIC marker as ANSI bold when requested (idempotent).
-    text = html.unescape(TAG.sub("", body)).strip()
+    body = html.unescape(body).strip()
+    body = re.sub(r"^(<br>\s*)+", "", body)  # leading <br>, as freedict
+    text = CONTROL.sub("", TAG.sub("", body)).strip()
     if ansi:
         text = BRACKET.sub(lambda m: f"\x1b[1m{m.group(1)}\x1b[0m", text)
     return text
