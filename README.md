@@ -2,7 +2,7 @@
 
 WordNet is freely redistributable. [SKELL](https://www.sketchengine.eu/) offers lookup, not export: the Baisa & Suchomel (2014) citation ends every entry. Keep published examples private.
 
-Authors: Hy4🧙‍♂️, DeepSeek-V4.1-Flash🧙‍♂️, scillidan🤡
+Authors: Hy4🧙, DeepSeek-V4.1-Flash🧙, scillidan🤡
 
 ## Usage
 
