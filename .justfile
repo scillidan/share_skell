@@ -18,3 +18,7 @@ just gen --dist [--format "stardict;sdcv"] [--from data/_skell-w20844.txt] [--ve
 ''')]
 gen *args:
     uv run python scripts/gen.py {{args}}
+
+[doc('check the shared local/Action build entry points')]
+check:
+    uv run python scripts/check.py

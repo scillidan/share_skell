@@ -69,21 +69,32 @@ def try_dictzip(dict_path: Path) -> bool:
     if not command:
         return False
     try:
-        subprocess.run([command, str(dict_path)], check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
+        subprocess.run(
+            [command, str(dict_path)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=300,
+        )
     except (subprocess.SubprocessError, OSError):
         return False
     return (dict_path.with_name(dict_path.name + ".dz")).is_file()
 
 
-def write_stardict(entries: list[tuple[str, str]], target: Path, args: argparse.Namespace) -> dict:
+def write_stardict(
+    entries: list[tuple[str, str]], target: Path, args: argparse.Namespace
+) -> dict:
     target.parent.mkdir(parents=True, exist_ok=True)
     idx_parts: list[bytes] = []
     dict_parts: list[bytes] = []
     offset = 0
     for word, definition in entries:
         definition_bytes = definition.encode("utf-8")
-        idx_parts.append(word.encode("utf-8") + b"\x00" + struct.pack(">II", offset, len(definition_bytes)))
+        idx_parts.append(
+            word.encode("utf-8")
+            + b"\x00"
+            + struct.pack(">II", offset, len(definition_bytes))
+        )
         dict_parts.append(definition_bytes)
         offset += len(definition_bytes)
     idx_bytes = b"".join(idx_parts)
@@ -106,8 +117,19 @@ def write_stardict(entries: list[tuple[str, str]], target: Path, args: argparse.
     parts = ["SKELL concordance examples"]
     if args.version:
         parts.append(f"version {args.version}")
+    parts.append("Source: Sketch Engine SKELL")
+    parts.append(
+        "Citation: Vít Baisa and Vít Suchomel (2014), "
+        "SkELL: Web Interface for English Language Learning"
+    )
     parts.append(f"WordNet {args.wordnet_version} lemma list ({args.preset})")
-    parts.append("Baisa & Suchomel 2014 | personal offline use only")
+    parts.append(
+        "WordNet 3.1: Copyright 2011 by Princeton University. All rights reserved"
+    )
+    parts.append(
+        "SKELL provides lookup rather than an export/redistribution license; "
+        "personal offline use only"
+    )
     description = " | ".join(parts)
     ifo_path.write_text(
         IFO_TEMPLATE.format(
@@ -125,8 +147,9 @@ def write_stardict(entries: list[tuple[str, str]], target: Path, args: argparse.
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("input", help="Tabfile input")
     parser.add_argument("output", help="output basename, e.g. dist/skell-stardict")
     parser.add_argument("--name", default="SkELL", help="StarDict bookname")
@@ -143,8 +166,10 @@ def main() -> None:
     if not entries:
         raise SystemExit(f"no entries in {tabfile}")
     info = write_stardict(entries, Path(args.output), args)
-    print(f"stardict: {len(entries):,} headwords, idx={info['idx_bytes']:,}B "
-          f"dict={info['dict_bytes']:,}B")
+    print(
+        f"stardict: {len(entries):,} headwords, idx={info['idx_bytes']:,}B "
+        f"dict={info['dict_bytes']:,}B"
+    )
 
 
 if __name__ == "__main__":
