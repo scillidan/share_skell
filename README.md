@@ -2,13 +2,11 @@
 
 WordNet is freely redistributable. [SKELL](https://www.sketchengine.eu/) offers lookup, not export: the Baisa & Suchomel (2014) citation ends every entry. Keep published examples private.
 
-Authors: Hy4🧙, DeepSeek-V4.1-Flash🧙, scillidan🤡
+Authors: Hy4🧙, DeepSeek-V4.1-Flash🧙, Kimi-K3.2-Flash🧙, scillidan🤡
 
 ## Usage
 
-Pipeline: `download/skell_examples.tab` source Tabfile -> `scripts/data_format.py` -> canonical HTML Tabfile `.txt` (`data/skell-<version>.txt`, only `<b>` and `<br>`, with `<br><br>` above the trailing citation) -> `scripts/html_to_ansi.py` -> ANSI Tabfile. PyGlossary builds `stardict` and `yomichan`/`aard2` from the HTML Tabfile, and `sdcv`/`dictd` from the ANSI Tabfile. `data/` contains only generated Tabfiles; downloads, caches, and other source data stay in `download/`.
-
-Run `just` for the commands and their variants. Run `just check` for the same lightweight entry-point gate used by the other dictionary repositories.
+Run `just` for the commands and their variants.
 
 Repeat `just sync` until its status block shows `words new: 0`. The WordNet word list and `state.sqlite3` are created automatically; reruns resume. The WordNet version actually used is written to `download/wordnet-version.txt`. Only if the endpoint returns `403 policy_default_denied`, put the browser `Cookie` header into `cookie.txt`.
 
