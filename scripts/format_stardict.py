@@ -35,6 +35,8 @@ def read_tabfile(path: Path) -> list[tuple[str, str]]:
         nonlocal word, parts
         if word is not None and word not in seen:
             seen.add(word)
+            if len(parts) > 1:
+                parts.insert(-1, "")
             entries.append((word, "\n".join(parts)))
         word, parts = None, []
 
@@ -47,7 +49,7 @@ def read_tabfile(path: Path) -> list[tuple[str, str]]:
             word = head.strip()
             parts = [rest.strip()]
         elif word is not None and line.strip():
-            # continuation line of a multi-line definition
+            # continuation line of a multi-line definition; skip source blank lines
             parts.append(line.strip())
     flush()
     # StarDict requires byte-order sorting of headwords.
