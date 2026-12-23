@@ -46,7 +46,7 @@ TIMEOUT = 30
 SCRIPT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_WORDS_FILE = "words.txt"
 DEFAULT_COOKIE_FILE = "cookie.txt"
-OUTPUT_DIR = "data"
+OUTPUT_DIR = "download"
 
 CITATION = (
     "Examples: SkELL (Baisa & Suchomel, 2014), "
@@ -109,7 +109,9 @@ def retry_after(error: urllib.error.HTTPError, default: int) -> int:
                 when = email.utils.parsedate_to_datetime(raw)
                 if when.tzinfo is None:
                     when = when.replace(tzinfo=dt.timezone.utc)
-                return max(0, int((when - dt.datetime.now(dt.timezone.utc)).total_seconds()))
+                return max(
+                    0, int((when - dt.datetime.now(dt.timezone.utc)).total_seconds())
+                )
             except (TypeError, ValueError):
                 pass
     return max(30, default) if error.code == 429 else default
@@ -142,7 +144,9 @@ class Session:
         self.lang = getattr(args, "lang", "English") or "English"
         self.cookie = load_cookie(args, base)
         jar = CookieJar()
-        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(jar)
+        )
         self.requests = 0
         self.headers = {
             "User-Agent": UA,
@@ -193,13 +197,23 @@ class Session:
                         "If it still fails from this network, the site cannot be fetched here; "
                         "use the official Sketch Engine API instead."
                     )
-                    raise PolicyDenied(f"HTTP 403: {hint}\nresponse: {body[:200]}") from error
-                if error.code not in (429, 500, 502, 503, 504) or attempt == MAX_RETRIES - 1:
+                    raise PolicyDenied(
+                        f"HTTP 403: {hint}\nresponse: {body[:200]}"
+                    ) from error
+                if (
+                    error.code not in (429, 500, 502, 503, 504)
+                    or attempt == MAX_RETRIES - 1
+                ):
                     raise RuntimeError(f"HTTP {error.code}: {url}") from error
                 wait = retry_after(error, BACKOFF[min(attempt, len(BACKOFF) - 1)])
                 log(f"HTTP {error.code}; retrying in {wait}s")
                 time.sleep(wait)
-            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as error:
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                ConnectionError,
+                http.client.HTTPException,
+            ) as error:
                 if attempt == MAX_RETRIES - 1:
                     raise RuntimeError(f"{type(error).__name__}: {url}") from error
                 wait = BACKOFF[min(attempt, len(BACKOFF) - 1)]
@@ -294,8 +308,10 @@ class DB:
                 if "disk I/O error" not in str(error) or attempt == 2:
                     raise
                 if attempt == 0:
-                    log("warning: SQLite write probe failed; retrying without journal/fsync "
-                        "(filesystem limitation) - keep backups of state.sqlite3")
+                    log(
+                        "warning: SQLite write probe failed; retrying without journal/fsync "
+                        "(filesystem limitation) - keep backups of state.sqlite3"
+                    )
                 time.sleep(0.3 * (attempt + 1))
                 continue
             self.conn = conn
@@ -348,15 +364,18 @@ class DB:
                 (status, error[:300], now, word, lang),
             )
 
-    def save_sentences(self, word: str, lang: str, rows: list[tuple[str, str, str, str]]) -> None:
+    def save_sentences(
+        self, word: str, lang: str, rows: list[tuple[str, str, str, str]]
+    ) -> None:
         self.conn.execute("DELETE FROM sentences WHERE word=? AND lang=?", (word, lang))
         self.conn.executemany(
             "INSERT INTO sentences(word,lang,idx,left,kwic,right,text) VALUES(?,?,?,?,?,?,?)",
             [(word, lang, i, *row) for i, row in enumerate(rows)],
         )
 
-    def merge_sentences(self, word: str, lang: str,
-                        rows: list[tuple[str, str, str, str]]) -> bool:
+    def merge_sentences(
+        self, word: str, lang: str, rows: list[tuple[str, str, str, str]]
+    ) -> bool:
         """Import a remote baseline without ever shrinking local progress.
 
         Returns False when the headword already has sentences locally, in which
@@ -424,7 +443,9 @@ def cmd_fetch(db: DB, args: argparse.Namespace, session: Session, base: Path) ->
         candidates = [SCRIPT_DIR / words_file, base / words_file]
         words_file = next((p for p in candidates if p.is_file()), base / words_file)
     if not words_file.is_file():
-        raise SystemExit(f"word list not found: {words_file} (copy words.txt.example to words.txt)")
+        raise SystemExit(
+            f"word list not found: {words_file} (copy words.txt.example to words.txt)"
+        )
     total = import_words(db, words_file, session.lang)
     log(f"word list: {total} entries from {words_file.name}")
 
@@ -434,8 +455,10 @@ def cmd_fetch(db: DB, args: argparse.Namespace, session: Session, base: Path) ->
         f"SELECT word FROM words WHERE lang=? AND status IN {statuses} ORDER BY rowid",
         (session.lang,),
     ).fetchall()
-    log(f"pending: {len(pending)} word(s)"
-        + (" (including previously empty)" if args.retry_empty else ""))
+    log(
+        f"pending: {len(pending)} word(s)"
+        + (" (including previously empty)" if args.retry_empty else "")
+    )
 
     started = time.monotonic()
     done = empty = failed = 0
@@ -443,7 +466,10 @@ def cmd_fetch(db: DB, args: argparse.Namespace, session: Session, base: Path) ->
         if args.limit and done + empty + failed >= args.limit:
             log(f"stop: --limit {args.limit} reached")
             break
-        if args.budget_minutes and (time.monotonic() - started) / 60 >= args.budget_minutes:
+        if (
+            args.budget_minutes
+            and (time.monotonic() - started) / 60 >= args.budget_minutes
+        ):
             log(f"stop: --budget-minutes {args.budget_minutes} reached (resumable)")
             break
         try:
@@ -466,8 +492,10 @@ def cmd_fetch(db: DB, args: argparse.Namespace, session: Session, base: Path) ->
             log(f"{word}: FAILED {type(error).__name__}: {error}")
         finally:
             db.commit()
-    log(f"fetch done: {done} done, {empty} empty, {failed} failed "
-        f"({session.requests} upstream request(s) this run; rerun to resume)")
+    log(
+        f"fetch done: {done} done, {empty} empty, {failed} failed "
+        f"({session.requests} upstream request(s) this run; rerun to resume)"
+    )
 
 
 def cmd_status(db: DB, args: argparse.Namespace, session: Session, base: Path) -> None:
@@ -533,11 +561,20 @@ def cmd_export(db: DB, args: argparse.Namespace, session: Session, base: Path) -
         lines = []
         for word, lang, items in groups:
             for idx, (left, kwic, right, text) in enumerate(items):
-                lines.append(json.dumps(
-                    {"word": word, "lang": lang, "idx": idx, "left": left,
-                     "kwic": kwic, "right": right, "text": text},
-                    ensure_ascii=False,
-                ))
+                lines.append(
+                    json.dumps(
+                        {
+                            "word": word,
+                            "lang": lang,
+                            "idx": idx,
+                            "left": left,
+                            "kwic": kwic,
+                            "right": right,
+                            "text": text,
+                        },
+                        ensure_ascii=False,
+                    )
+                )
         target = out_dir / "skell_sentences.jsonl"
         atomic_write(target, "\n".join(lines) + "\n")
     else:
@@ -550,7 +587,9 @@ def cmd_export(db: DB, args: argparse.Namespace, session: Session, base: Path) -
     log(f"export: {count} sentence(s) for {len(groups)} headword(s) -> {target}")
 
 
-def cmd_import_jsonl(db: DB, args: argparse.Namespace, session: Session, base: Path) -> None:
+def cmd_import_jsonl(
+    db: DB, args: argparse.Namespace, session: Session, base: Path
+) -> None:
     """Merge the portable JSONL cache into an empty state.sqlite3."""
     source = Path(args.file)
     if not source.is_absolute():
@@ -589,32 +628,60 @@ def cmd_import_jsonl(db: DB, args: argparse.Namespace, session: Session, base: P
             added_headwords += 1
             added_sentences += len(items)
     db.commit()
-    log(f"import-jsonl: merged {added_sentences:,} sentence(s) / "
+    log(
+        f"import-jsonl: merged {added_sentences:,} sentence(s) / "
         f"{added_headwords:,} new headword(s) from {source.name} "
         f"({len(by_word) - added_headwords:,} already present, local copy kept)"
-        + (f" ({bad} malformed lines skipped)" if bad else ""))
+        + (f" ({bad} malformed lines skipped)" if bad else "")
+    )
 
 
 # --------------------------------------------------------------------- main ----
 
 
 def add_session_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--lang", choices=LANGS, default="English", help="SKELL corpus language")
-    parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT, help="override the JSON API base URL")
-    parser.add_argument("--cookie", default="", help="raw Cookie header value from a working browser tab")
-    parser.add_argument("--cookie-file", default=DEFAULT_COOKIE_FILE,
-                        help=f"file containing the Cookie header (default: BASE/{DEFAULT_COOKIE_FILE})")
+    parser.add_argument(
+        "--lang", choices=LANGS, default="English", help="SKELL corpus language"
+    )
+    parser.add_argument(
+        "--endpoint", default=DEFAULT_ENDPOINT, help="override the JSON API base URL"
+    )
+    parser.add_argument(
+        "--cookie",
+        default="",
+        help="raw Cookie header value from a working browser tab",
+    )
+    parser.add_argument(
+        "--cookie-file",
+        default=DEFAULT_COOKIE_FILE,
+        help=f"file containing the Cookie header (default: BASE/{DEFAULT_COOKIE_FILE})",
+    )
 
 
 def add_politeness_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--delay", type=float, default=DELAY,
-                        help=f"minimum seconds between requests (default: {DELAY})")
-    parser.add_argument("--jitter", type=float, default=JITTER,
-                        help=f"extra random seconds (default: {JITTER})")
-    parser.add_argument("--max-retries", type=int, default=MAX_RETRIES,
-                        help=f"retries on 429/5xx/network errors (default: {MAX_RETRIES})")
-    parser.add_argument("--retry-empty", action="store_true",
-                        help="re-check headwords that previously returned no examples")
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=DELAY,
+        help=f"minimum seconds between requests (default: {DELAY})",
+    )
+    parser.add_argument(
+        "--jitter",
+        type=float,
+        default=JITTER,
+        help=f"extra random seconds (default: {JITTER})",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=MAX_RETRIES,
+        help=f"retries on 429/5xx/network errors (default: {MAX_RETRIES})",
+    )
+    parser.add_argument(
+        "--retry-empty",
+        action="store_true",
+        help="re-check headwords that previously returned no examples",
+    )
 
 
 def apply_politeness(args: argparse.Namespace) -> None:
@@ -623,8 +690,10 @@ def apply_politeness(args: argparse.Namespace) -> None:
     JITTER = max(0.0, getattr(args, "jitter", JITTER))
     MAX_RETRIES = max(1, getattr(args, "max_retries", MAX_RETRIES))
     if getattr(args, "cmd", "") in ("probe", "fetch"):
-        log(f"politeness: delay={DELAY}s jitter={JITTER}s retries={MAX_RETRIES} "
-            "single-threaded, no concurrency")
+        log(
+            f"politeness: delay={DELAY}s jitter={JITTER}s retries={MAX_RETRIES} "
+            "single-threaded, no concurrency"
+        )
 
 
 def main() -> None:
@@ -646,11 +715,20 @@ def main() -> None:
     fetch = sub.add_parser("fetch", help="fetch pending words (resumable)")
     add_session_flags(fetch)
     add_politeness_flags(fetch)
-    fetch.add_argument("--words", default=DEFAULT_WORDS_FILE,
-                       help=f"word list, one per line (default: BASE/{DEFAULT_WORDS_FILE})")
-    fetch.add_argument("--limit", type=int, default=None, help="stop after this many processed words")
-    fetch.add_argument("--budget-minutes", type=float, default=None,
-                       help="stop cleanly after this many minutes (resumable)")
+    fetch.add_argument(
+        "--words",
+        default=DEFAULT_WORDS_FILE,
+        help=f"word list, one per line (default: BASE/{DEFAULT_WORDS_FILE})",
+    )
+    fetch.add_argument(
+        "--limit", type=int, default=None, help="stop after this many processed words"
+    )
+    fetch.add_argument(
+        "--budget-minutes",
+        type=float,
+        default=None,
+        help="stop cleanly after this many minutes (resumable)",
+    )
 
     status = sub.add_parser("status", help="print database progress")
     add_session_flags(status)

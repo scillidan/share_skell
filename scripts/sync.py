@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""`just sync`: fetch SKELL data and refresh the Tabfiles in data/.
+"""`just sync`: fetch SKELL source data and keep generated Tabfiles separate.
 
 Creates words.txt from WordNet on first run, keeps state.sqlite3 resumable,
-and writes data/skell_examples.tab (HTML) plus data/skell_sentences.jsonl
+and writes download/skell_examples.tab (HTML) plus download/skell_sentences.jsonl
 (portable cache). The actual WordNet version used is recorded in
-data/wordnet-version.txt. No dictionaries and no network publishing.
+download/wordnet-version.txt. No dictionaries and no network publishing.
 """
 
 from __future__ import annotations
@@ -27,17 +27,15 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = Path(__file__).resolve().parent
-DATA = ROOT / "data"
-WORDS = ROOT / "words.txt"
-LEMMAS = ROOT / "lemmas.tsv"
-WORDNET_DIR = ROOT / "wordnet-src"
-BASELINE = DATA / "skell_sentences.jsonl"
-VERSION_FILE = DATA / "wordnet-version.txt"
+DOWNLOAD = ROOT / "download"
+WORDS = DOWNLOAD / "words.txt"
+LEMMAS = DOWNLOAD / "lemmas.tsv"
+WORDNET_DIR = DOWNLOAD / "wordnet-src"
+BASELINE = DOWNLOAD / "skell_sentences.jsonl"
+VERSION_FILE = DOWNLOAD / "wordnet-version.txt"
 
 PRIMARY_WORDNET = "https://wordnetcode.princeton.edu/wn3.1.dict.tar.gz"
-FALLBACK_WORDNET = (
-    "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip"
-)
+FALLBACK_WORDNET = "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 
@@ -47,8 +45,9 @@ def log(message: str) -> None:
 
 def run(script: str, *args: str, strict: bool = True) -> int:
     log(f"$ {script} " + " ".join(args))
-    result = subprocess.run([sys.executable, str(HERE / script), *args],
-                            cwd=str(ROOT), check=False)
+    result = subprocess.run(
+        [sys.executable, str(HERE / script), *args], cwd=str(ROOT), check=False
+    )
     if strict and result.returncode:
         raise SystemExit(f"{script} exited {result.returncode}")
     return result.returncode
@@ -84,7 +83,7 @@ def detect_version(url: str, directory: Path | None) -> str:
 
 
 def record_version(version: str) -> None:
-    DATA.mkdir(parents=True, exist_ok=True)
+    DOWNLOAD.mkdir(parents=True, exist_ok=True)
     VERSION_FILE.write_text(version + "\n", encoding="utf-8", newline="\n")
     log(f"WordNet version: {version} -> {VERSION_FILE.name}")
 
@@ -103,11 +102,16 @@ def fetch_wordnet(args: argparse.Namespace) -> Path | None:
     if args.offline:
         raise SystemExit("offline: no words.txt/lemmas.tsv and no --wordnet-dir")
 
-    urls = [args.wordnet_url] if args.wordnet_url else [PRIMARY_WORDNET, FALLBACK_WORDNET]
+    DOWNLOAD.mkdir(parents=True, exist_ok=True)
+    urls = (
+        [args.wordnet_url] if args.wordnet_url else [PRIMARY_WORDNET, FALLBACK_WORDNET]
+    )
     for url in urls:
         version = detect_version(url, None)
-        suffix = ".dict.tar.gz" if url.rsplit("/", 1)[-1].endswith(".tar.gz") else ".zip"
-        archive = ROOT / f"wn{version}{suffix}"
+        suffix = (
+            ".dict.tar.gz" if url.rsplit("/", 1)[-1].endswith(".tar.gz") else ".zip"
+        )
+        archive = DOWNLOAD / f"wn{version}{suffix}"
         log(f"downloading WordNet {version}: {url}")
         try:
             blob = http_get(url, timeout=600)
@@ -122,7 +126,10 @@ def fetch_wordnet(args: argparse.Namespace) -> Path | None:
         if suffix == ".dict.tar.gz":
             with tarfile.open(archive, "r:gz") as handle:
                 for member in handle.getmembers():
-                    if Path(member.name).is_absolute() or ".." in Path(member.name).parts:
+                    if (
+                        Path(member.name).is_absolute()
+                        or ".." in Path(member.name).parts
+                    ):
                         raise SystemExit(f"unsafe archive path: {member.name}")
                 handle.extractall(WORDNET_DIR)
         else:
@@ -138,10 +145,17 @@ def fetch_wordnet(args: argparse.Namespace) -> Path | None:
 def ensure_word_list(args: argparse.Namespace) -> None:
     if not WORDS.is_file():
         directory = fetch_wordnet(args)
-        command = ["--preset", args.preset, "--out", str(WORDS),
-                   "--dump-tsv", str(LEMMAS)]
-        command += (["--wordnet-dir", str(directory)] if directory else
-                    ["--data", str(LEMMAS)])
+        command = [
+            "--preset",
+            args.preset,
+            "--out",
+            str(WORDS),
+            "--dump-tsv",
+            str(LEMMAS),
+        ]
+        command += (
+            ["--wordnet-dir", str(directory)] if directory else ["--data", str(LEMMAS)]
+        )
         if args.limit:
             command += ["--limit", str(args.limit)]
         run("wordnet_words.py", *command)
@@ -158,12 +172,20 @@ def fetch_examples(args: argparse.Namespace) -> None:
     if args.retry_empty:
         flags += ["--retry-empty"]
 
-    if run("skell_watcher.py", "probe", "--word", "good", *session, *flags,
-           strict=False):
+    if run(
+        "skell_watcher.py", "probe", "--word", "good", *session, *flags, strict=False
+    ):
         log("probe failed; existing state preserved, rerun `just sync`")
         return
-    command = ["fetch", "--words", str(WORDS),
-               "--budget-minutes", str(args.budget_minutes), *session, *flags]
+    command = [
+        "fetch",
+        "--words",
+        str(WORDS),
+        "--budget-minutes",
+        str(args.budget_minutes),
+        *session,
+        *flags,
+    ]
     if args.limit:
         command += ["--limit", str(args.limit)]
     run("skell_watcher.py", *command, strict=False)
@@ -171,14 +193,15 @@ def fetch_examples(args: argparse.Namespace) -> None:
 
 
 def export_sources() -> None:
-    DATA.mkdir(parents=True, exist_ok=True)
+    DOWNLOAD.mkdir(parents=True, exist_ok=True)
     run("skell_watcher.py", "export", "--format", "tabfile", strict=False)
     run("skell_watcher.py", "export", "--format", "jsonl", strict=False)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--preset", choices=("core", "full"), default="core")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--budget-minutes", type=float, default=45.0)

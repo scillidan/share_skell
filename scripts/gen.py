@@ -4,7 +4,7 @@
   --data   write canonical HTML Tabfile data/_skell-<version>.txt (release .txt)
   --dist   build skell-<version>-<format> files into dist/
 
-Pipeline: raw Tabfile (default data/skell_examples.tab) -> data_format.py produces
+Pipeline: raw Tabfile (default download/skell_examples.tab) -> data_format.py produces
 the universal HTML Tabfile (<b>, <br>, one blank line above the citation) ->
 html_to_ansi.py produces the ANSI Tabfile for sdcv/dictd -> pyglossary converts:
 stardict/sdcv/dictd use StarDict/DictOrg writers, yomichan/aard2 use HTML Tabfile.
@@ -135,8 +135,8 @@ def main() -> None:
     parser.add_argument(
         "--from",
         dest="source",
-        default="data/skell_examples.tab",
-        help="source Tabfile (default: data/skell_examples.tab)",
+        default="download/skell_examples.tab",
+        help="source Tabfile (default: download/skell_examples.tab)",
     )
     parser.add_argument(
         "--format",
