@@ -11,11 +11,10 @@ for name in (".justfile", "requirements.txt"):
     if not (ROOT / name).is_file():
         raise SystemExit(f"missing required file: {name}")
 
-build = ROOT / "scripts" / "build.py"
-entry = build if build.is_file() else ROOT / "scripts" / "gen.py"
-ansi = ROOT / "scripts" / "html_to_ansi.py"
-if build.is_file() and not ansi.is_file():
-    raise SystemExit("missing required file: scripts/html_to_ansi.py")
+entry = ROOT / "scripts" / "gen.py"
+for name in ("data_format.py", "html_to_ansi.py"):
+    if not (ROOT / "scripts" / name).is_file():
+        raise SystemExit(f"missing required file: scripts/{name}")
 
 sources = sorted((ROOT / "scripts").glob("*.py"))
 for path in sources:
@@ -28,19 +27,28 @@ if sync.is_file():
 for command in commands:
     subprocess.run(command, cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
 
-if build.is_file():
-    spec = importlib.util.spec_from_file_location("html_to_ansi", ansi)
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    sample = (
-        "apple\t<small>/ˈapəl/ [ˈapl̩] α ἄ ă</small><br />"
-        '<div class="trans">苹果<b>fruit</b><unknown>plain</unknown>'
-    )
-    result = module.convert(sample)
-    assert "/ˈapəl/ [ˈapl̩] α ἄ ă" in result
-    assert "苹果\033[1mfruit\033[22mplain" in result
-    assert r"\n" in result and "<" not in result and ">" not in result
-    assert module.convert(r"literal C:\path\u02c8") == r"literal C:\path\u02c8"
-    assert module.convert("&lt;literal&gt;") == "<literal>"
+    return module
+
+
+dfmt = load("data_format")
+body = dfmt.format_body(
+    "1. A <b>apple</b><br /><br>2. <b>Apple</b> pie.<br><br><br>English · Citation &amp; SKELL"
+)
+assert (
+    body
+    == "1. A <b>apple</b><br>2. <b>Apple</b> pie.<br><br>English · Citation &amp; SKELL"
+)
+
+h2a = load("html_to_ansi")
+ansi = h2a.convert(body)
+assert ansi == (
+    "1. A \x1b[1mapple\x1b[22m\\n2. \x1b[1mApple\x1b[22m pie.\\n\\nEnglish · Citation & SKELL"
+)
+assert "<" not in ansi and ">" not in ansi
 
 print(f"check: {len(sources)} Python entry points OK")
