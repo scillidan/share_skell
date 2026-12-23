@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`just gen`: generate Tabfiles (--data) or dictionaries (--dist).
 
-  --data   write canonical HTML Tabfile data/_skell-<version>.txt (release .txt)
+  --data   write canonical HTML Tabfile data/skell-<version>.txt (release .txt)
   --dist   build skell-<version>-<format> files into dist/
 
 Pipeline: raw Tabfile (default download/skell_examples.tab) -> data_format.py produces
@@ -129,7 +129,7 @@ def main() -> None:
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
-        "--data", action="store_true", help="write data/_skell-<version>.txt"
+        "--data", action="store_true", help="write data/skell-<version>.txt"
     )
     mode.add_argument("--dist", action="store_true", help="build dictionaries in --out")
     parser.add_argument(
@@ -159,7 +159,7 @@ def main() -> None:
     )
 
     if args.data:
-        target = DATA / f"_skell-{version}.txt"
+        target = DATA / f"skell-{version}.txt"
         py("data_format.py", str(source), str(target))
         return
 
@@ -188,8 +188,8 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        html_tab = tmp / f"_skell-{version}.txt"
-        ansi_tab = tmp / f"_skell-{version}-ansi.txt"
+        html_tab = tmp / f"skell-{version}.txt"
+        ansi_tab = tmp / f"skell-{version}-ansi.txt"
         py("data_format.py", str(source), str(html_tab))
         py("html_to_ansi.py", str(html_tab), str(ansi_tab))
 

@@ -14,7 +14,7 @@ sync *args:
 
 [doc('''
 just gen --data [--from download/skell_examples.tab] [--version 20261210]
-just gen --dist [--format "stardict;sdcv"] [--from data/_skell-w20844.txt] [--version 20261210]
+just gen --dist [--format "stardict;sdcv"] [--from data/skell-w20844.txt] [--version 20261210]
 ''')]
 gen *args:
     uv run python scripts/gen.py {{ args }}
